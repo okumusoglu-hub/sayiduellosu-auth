@@ -1,1 +1,237 @@
-<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sayı Düellosu | Güvenlik testi</title><style>body{margin:0;background:#101827;color:#eef4ff;font:16px system-ui,sans-serif;min-height:100vh;display:grid;place-items:center}main{box-sizing:border-box;width:min(94%,420px);padding:24px;background:#1c293d;border-radius:20px;text-align:center}h1{font-size:28px}p{line-height:1.5}#status{color:#b8d5ff}button{padding:12px 20px;border:0;border-radius:10px;font:inherit;cursor:pointer}</style><script>function passed(token){document.getElementById('status').textContent='Tarayıcı doğrulaması tamamlandı. Sunucu doğrulaması henüz yapılmadı.';}function failed(){document.getElementById('status').textContent='Doğrulama başarısız. Tekrar deneyin.';}function expired(){document.getElementById('status').textContent='Doğrulama süresi doldu. Tekrar deneyin.';}</script><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script></head><body><main><h1>Sayı Düellosu</h1><h2>Güvenlik doğrulaması</h2><p>Çevrimiçi oyun altyapısı için doğrulama testi.</p><div class="cf-turnstile" data-sitekey="0x4AAAAAAGaR9H4hsW6jo9qb" data-theme="dark" data-size="flexible" data-language="tr" data-callback="passed" data-error-callback="failed" data-expired-callback="expired"></div><p id="status" role="status" aria-live="polite">Doğrulama bekleniyor…</p><button onclick="location.reload()">Tekrar dene</button><p>Bu test hesabınızı oluşturmaz.</p></main></body></html>
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>Sayı Düellosu | Güvenlik testi</title>
+
+<style>
+body {
+    margin: 0;
+    background: #101827;
+    color: #eef4ff;
+    font: 16px system-ui, sans-serif;
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+}
+
+main {
+    box-sizing: border-box;
+    width: min(94%, 420px);
+    padding: 24px;
+    background: #1c293d;
+    border-radius: 20px;
+    text-align: center;
+}
+
+h1 {
+    font-size: 28px;
+}
+
+p {
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+#status {
+    color: #b8d5ff;
+}
+
+button {
+    padding: 12px 20px;
+    border: 0;
+    border-radius: 10px;
+    font: inherit;
+    cursor: pointer;
+    margin: 5px;
+}
+
+#loginButton {
+    background: #2563eb;
+    color: white;
+}
+
+button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.success {
+    color: #4ade80 !important;
+}
+
+.error {
+    color: #f87171 !important;
+}
+</style>
+
+<script>
+const SUPABASE_URL =
+    "https://huzapnoqfzwzxzieqbzo.supabase.co";
+
+const SUPABASE_KEY =
+    "sb_publishable_glHNyN97W4tiLZCVVF9zRA_HagEA7RJ";
+
+let captchaToken = null;
+let busy = false;
+let completed = false;
+
+function setStatus(message, style = "") {
+    const status = document.getElementById("status");
+    status.textContent = message;
+    status.className = style;
+}
+
+function updateButton() {
+    document.getElementById("loginButton").disabled =
+        !captchaToken || busy || completed;
+}
+
+function passed(token) {
+    captchaToken = token;
+
+    if (!busy && !completed) {
+        setStatus(
+            "Güvenlik doğrulaması tamamlandı. Misafir girişini başlatabilirsiniz.",
+            "success"
+        );
+    }
+
+    updateButton();
+}
+
+function failed() {
+    captchaToken = null;
+
+    if (!busy && !completed) {
+        setStatus("Güvenlik doğrulaması başarısız.", "error");
+    }
+
+    updateButton();
+}
+
+function expired() {
+    captchaToken = null;
+
+    if (!busy && !completed) {
+        setStatus("Doğrulama süresi doldu. Tekrar deneyin.", "error");
+    }
+
+    updateButton();
+}
+
+async function anonymousLogin() {
+    if (!captchaToken || busy || completed) {
+        return;
+    }
+
+    const token = captchaToken;
+
+    busy = true;
+    captchaToken = null;
+    updateButton();
+
+    setStatus("Supabase sunucusuna bağlanılıyor...");
+
+    try {
+        const response = await fetch(
+            SUPABASE_URL + "/auth/v1/signup",
+            {
+                method: "POST",
+                headers: {
+                    "apikey": SUPABASE_KEY,
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    data: {},
+                    gotrue_meta_security: {
+                        captcha_token: token
+                    }
+                })
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                result.msg ||
+                result.message ||
+                result.error_description ||
+                "HTTP " + response.status
+            );
+        }
+
+        if (!result.user || !result.user.id ||
+            !result.access_token) {
+            throw new Error("Geçerli oturum oluşturulamadı.");
+        }
+
+        completed = true;
+
+        setStatus(
+            "BAŞARILI! Misafir hesabı oluşturuldu. Oyuncu ID: " +
+            result.user.id,
+            "success"
+        );
+
+    } catch (error) {
+        setStatus("Giriş hatası: " + error.message, "error");
+    } finally {
+        busy = false;
+        updateButton();
+    }
+}
+</script>
+
+<script
+    src="https://challenges.cloudflare.com/turnstile/v0/api.js"
+    async defer>
+</script>
+
+</head>
+
+<body>
+
+<main>
+
+    <h1>Sayı Düellosu</h1>
+
+    <h2>Güvenlik doğrulaması</h2>
+
+    <p>Çevrimiçi oyun altyapısı için bağlantı testi.</p>
+
+    <div
+        class="cf-turnstile"
+        data-sitekey="0x4AAAAAAGaR9H4hsW6jo9qb"
+        data-theme="dark"
+        data-size="flexible"
+        data-language="tr"
+        data-callback="passed"
+        data-error-callback="failed"
+        data-expired-callback="expired">
+    </div>
+
+    <p id="status" role="status" aria-live="polite">
+        Güvenlik doğrulaması bekleniyor...
+    </p>
+
+    <button
+        id="loginButton"
+        onclick="anonymousLogin()"
+        disabled>
+        Misafir olarak giriş yap
+    </button>
+
+    <button onclick="location.reload()">
+        Tekrar dene
+    </button>
+
+    <p>Bu işlem bir test oyuncusu hesabı oluşturur.</p>
+
+</main>
+
+</body>
+</html>
