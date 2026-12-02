@@ -1,277 +1,31 @@
 <!doctype html>
-<html lang="tr">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-
-<title>Sayı Düellosu | Güvenlik testi</title>
-
-<style>
-body {
-    margin: 0;
-    background: #101827;
-    color: #eef4ff;
-    font: 16px system-ui, sans-serif;
-    min-height: 100vh;
-    display: grid;
-    place-items: center;
-}
-
-main {
-    box-sizing: border-box;
-    width: min(94%, 420px);
-    padding: 24px;
-    background: #1c293d;
-    border-radius: 20px;
-    text-align: center;
-}
-
-h1 {
-    font-size: 28px;
-}
-
-p {
-    line-height: 1.5;
-    overflow-wrap: anywhere;
-}
-
-#status {
-    color: #b8d5ff;
-}
-
-button {
-    padding: 12px 20px;
-    border: 0;
-    border-radius: 10px;
-    font: inherit;
-    cursor: pointer;
-    margin: 5px;
-}
-
-#loginButton {
-    background: #2563eb;
-    color: white;
-}
-
-button:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-}
-
-.success {
-    color: #4ade80 !important;
-}
-
-.error {
-    color: #f87171 !important;
-}
-</style>
-
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sayı Düellosu – Test paneli</title>
+<style> *{box-sizing:border-box}body{margin:0;background:#101827;color:#eef4ff;font:16px system-ui}main{max-width:760px;margin:24px auto;padding:20px;background:#1c293d;border-radius:20px}h1,h2{margin:8px 0 16px}section{border-top:1px solid #42516a;padding:16px 0}input,button{font:inherit;padding:10px;border-radius:8px;border:1px solid #526580;margin:4px;max-width:100%}input{background:#101827;color:white}button{background:#2563eb;color:white;cursor:pointer}button:disabled{opacity:.45;cursor:default}button.danger{background:#9f303b}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}#status{color:#9dd4ff;overflow-wrap:anywhere}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}table{width:100%;text-align:center;border-collapse:collapse}td,th{padding:6px;border-bottom:1px solid #42516a}#clock{font-size:32px;font-weight:bold;color:#fbbf24} [hidden]{display:none!important}</style>
 <script>
-const SUPABASE_URL =
-    "https://huzapnoqfzwzxzieqbzo.supabase.co";
-
-const SUPABASE_KEY =
-    "sb_publishable_glHNyN97W4tiLZCVVF9zRA_HagEA7RJ";
-
-let captchaToken = null;
-let busy = false;
-let completed = false;
-
-function setStatus(message, style = "") {
-    const status = document.getElementById("status");
-    status.textContent = message;
-    status.className = style;
-}
-
-function updateButton() {
-    document.getElementById("loginButton").disabled =
-        !captchaToken || busy || completed;
-}
-
-function passed(token) {
-    captchaToken = token;
-
-    if (!busy && !completed) {
-        setStatus(
-            "Güvenlik doğrulaması tamamlandı. Misafir girişini başlatabilirsiniz.",
-            "success"
-        );
-    }
-
-    updateButton();
-}
-
-function failed() {
-    captchaToken = null;
-
-    if (!busy && !completed) {
-        setStatus("Güvenlik doğrulaması başarısız.", "error");
-    }
-
-    updateButton();
-}
-
-function expired() {
-    captchaToken = null;
-
-    if (!busy && !completed) {
-        setStatus("Doğrulama süresi doldu. Tekrar deneyin.", "error");
-    }
-
-    updateButton();
-}
-
-async function anonymousLogin() {
-    if (!captchaToken || busy || completed) {
-        return;
-    }
-
-    const token = captchaToken;
-
-    busy = true;
-    captchaToken = null;
-    updateButton();
-
-    setStatus("Supabase sunucusuna bağlanılıyor...");
-
-    try {
-        const response = await fetch(
-            SUPABASE_URL + "/auth/v1/signup",
-            {
-                method: "POST",
-                headers: {
-                    "apikey": SUPABASE_KEY,
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({
-                    data: {},
-                    gotrue_meta_security: {
-                        captcha_token: token
-                    }
-                })
-            }
-        );
-
-        const result = await response.json();
-
-        if (!response.ok) {
-            throw new Error(
-                result.msg ||
-                result.message ||
-                result.error_description ||
-                "HTTP " + response.status
-            );
-        }
-
-        if (!result.user || !result.user.id ||
-            !result.access_token) {
-            throw new Error("Geçerli oturum oluşturulamadı.");
-        }
-
-
-completed = true;
-
-setStatus("Misafir girişi başarılı. Oyuncu profili test ediliyor...");
-
-const profileResponse = await fetch(
-    SUPABASE_URL + "/rest/v1/rpc/ensure_player_profile",
-    {
-        method: "POST",
-        headers: {
-            "apikey": SUPABASE_KEY,
-            "Authorization": "Bearer " + result.access_token,
-            "Content-Type": "application/json"
-        },
-        body: JSON.stringify({})
-    }
-);
-
-const profile = await profileResponse.json();
-
-if (!profileResponse.ok) {
-    setStatus(
-        "API TESTİ BAŞARISIZ! HTTP " +
-        profileResponse.status +
-        " | Hata kodu: " +
-        (profile.code || "Bilinmiyor"),
-        "error"
-    );
-    return;
-}
-
-if (profile.id !== result.user.id) {
-    setStatus("API TESTİ BAŞARISIZ! Oyuncu ID eşleşmedi.", "error");
-    return;
-}
-
-setStatus(
-    "API TESTİ BAŞARILI!" +
-    " | HTTP: " + profileResponse.status +
-    " | Oyuncu ID: " + profile.id +
-    " | ELO: " + profile.elo_rating +
-    " | Galibiyet: " + profile.wins +
-    " | Mağlubiyet: " + profile.losses +
-    " | Beraberlik: " + profile.draws,
-    "success"
-);
-
-
-    } catch (error) {
-        setStatus("Giriş hatası: " + error.message, "error");
-    } finally {
-        busy = false;
-        updateButton();
-    }
-}
-</script>
-
-<script
-    src="https://challenges.cloudflare.com/turnstile/v0/api.js"
-    async defer>
-</script>
-
-</head>
-
-<body>
-
-<main>
-
-    <h1>Sayı Düellosu</h1>
-
-    <h2>Güvenlik doğrulaması</h2>
-
-    <p>Çevrimiçi oyun altyapısı için bağlantı testi.</p>
-
-    <div
-        class="cf-turnstile"
-        data-sitekey="0x4AAAAAAGaR9H4hsW6jo9qb"
-        data-theme="dark"
-        data-size="flexible"
-        data-language="tr"
-        data-callback="passed"
-        data-error-callback="failed"
-        data-expired-callback="expired">
-    </div>
-
-    <p id="status" role="status" aria-live="polite">
-        Güvenlik doğrulaması bekleniyor...
-    </p>
-
-    <button
-        id="loginButton"
-        onclick="anonymousLogin()"
-        disabled>
-        Misafir olarak giriş yap
-    </button>
-
-    <button onclick="location.reload()">
-        Tekrar dene
-    </button>
-
-    <p>Bu işlem bir test oyuncusu hesabı oluşturur.</p>
-
-</main>
-
-</body>
-</html>
+const URL_BASE='https://huzapnoqfzwzxzieqbzo.supabase.co', KEY='sb_publishable_glHNyN97W4tiLZCVVF9zRA_HagEA7RJ';
+let captcha=null, token=null, refresh=null, uid=null, roomId=null, room=null, busy=false, polling=false, timer=null, generation=0, refreshing=null;
+const $=id=>document.getElementById(id);
+function status(s){$('status').textContent=s}
+function passed(t){captcha=t;$('login').disabled=busy||!!token;status('Güvenlik doğrulandı.');}
+function failed(){captcha=null;$('login').disabled=true;status('CAPTCHA başarısız veya süresi doldu.');}
+async function request(path,body,auth=false){const headers={apikey:KEY,'Content-Type':'application/json'};if(auth)headers.Authorization='Bearer '+token;const r=await fetch(URL_BASE+path,{method:'POST',headers,body:JSON.stringify(body),cache:'no-store'});let d;try{d=await r.json()}catch{throw Error('HTTP '+r.status)}return {r,d};}
+async function renew(){if(!refresh)throw Error('Oturum sona erdi.');if(!refreshing)refreshing=(async()=>{const {r,d}=await request('/auth/v1/token?grant_type=refresh_token',{refresh_token:refresh});if(!r.ok||!d.access_token)throw Error('Oturum yenilenemedi.');token=d.access_token;refresh=d.refresh_token||refresh;})().finally(()=>refreshing=null);return refreshing;}
+async function rpc(name,args={}){let {r,d}=await request('/rest/v1/rpc/'+name,args,true);if(r.status===401&&(d.code==='PGRST301'||d.code==='PGRST303')){await renew();({r,d}=await request('/rest/v1/rpc/'+name,args,true));}if(!r.ok)throw Error(name+': HTTP '+r.status+' / '+(d.code||'')+' '+(d.message||''));if(d.success===false)throw Error(name+': '+d.error);return d;}
+async function action(fn){if(busy)return;busy=true;render();try{await fn()}catch(e){status(e.message)}finally{busy=false;render()}}
+async function login(){await action(async()=>{if(!captcha||token)return;const c=captcha;captcha=null;const {r,d}=await request('/auth/v1/signup',{data:{},gotrue_meta_security:{captcha_token:c}});if(!r.ok||!d.access_token||!d.user?.id){window.turnstile?.reset();throw Error('Giriş başarısız: HTTP '+r.status)}token=d.access_token;refresh=d.refresh_token;uid=d.user.id;$('auth').hidden=true;$('panel').hidden=false;const p=await rpc('ensure_player_profile');if(p.id!==uid)throw Error('Oyuncu kimliği eşleşmedi');$('identity').textContent=uid+' | ELO '+p.elo_rating;$('name').value=p.display_name||'';status('Giriş ve profil başarılı.');await recover();timer=setInterval(poll,1000);});}
+async function recover(){const d=await rpc('get_active_game_room');if(d.has_active_room){roomId=d.room.room_id;room=d.room;generation++;render();}}
+async function setName(){await action(async()=>{const p=await rpc('set_display_name',{p_name:$('name').value});$('name').value=p.display_name;status('Oyuncu adı: '+p.display_name);});}
+async function enter(create){await action(async()=>{const d=await rpc(create?'create_game_room':'join_game_room',create?{}:{p_room_code:$('code').value.trim()});roomId=d.room_id;room=null;generation++;status('Oda işlemi başarılı.');await loadRoom();});}
+async function loadRoom(){const id=roomId,g=generation;if(!id)return;const d=await rpc('get_game_room',{p_room_id:id});if(g!==generation)return;room=d;render();if(['playing','finished'].includes(d.status)){const h=await rpc('get_game_history',{p_room_id:id});if(g!==generation)return;history('ownHistory',h.own_history);history('oppHistory',h.opponent_history);}}
+async function poll(){if(!token||!roomId||busy||polling||['finished','cancelled'].includes(room?.status))return;polling=true;try{await loadRoom()}catch(e){status(e.message)}finally{polling=false}}
+function history(id,rows){const b=$(id);b.replaceChildren();for(const m of rows||[]){const tr=document.createElement('tr');for(const v of [m.round_number,m.guess_number,m.plus_count,m.minus_count]){const td=document.createElement('td');td.textContent=v;tr.append(td)}b.append(tr)}}
+function valid(s){return /^\d{4}$/.test(s)&&new Set(s).size===4}
+async function secret(){await action(async()=>{const s=$('secret').value;if(!valid(s))throw Error('Dört farklı rakam girin.');await rpc('set_game_secret',{p_room_id:roomId,p_secret_number:s});$('secret').value='';status('Gizli sayı kaydedildi.');await loadRoom()});}
+async function guess(){await action(async()=>{const s=$('guess').value;if(!valid(s))throw Error('Dört farklı rakam girin.');const d=await rpc('submit_game_guess',{p_room_id:roomId,p_round_number:room.current_round,p_guess_number:s});$('guess').value='';status('Tahmin: +'+d.plus_count+' / −'+d.minus_count);await loadRoom()});}
+async function leave(surrender){if(!confirm(surrender?'Teslim olmak istiyor musunuz?':'Odadan ayrılmak istiyor musunuz?'))return;await action(async()=>{await rpc(surrender?'surrender_game':'leave_game_room',{p_room_id:roomId});await loadRoom();status(surrender?'Teslim olundu.':'Oda iptal edildi.');});}
+async function results(){await action(async()=>{const d=await rpc('get_unseen_game_results');$('results').textContent=JSON.stringify(d,null,2);status('Görülmemiş sonuç: '+d.unseen_count);});}
+async function seen(){await action(async()=>{await rpc('mark_game_result_seen',{p_room_id:roomId});status('Sonuç görüldü olarak işaretlendi.');});}
+function resetRoom(){roomId=null;room=null;generation++;history('ownHistory',[]);history('oppHistory',[]);render();}
+function render(){const s=room?.status;const active=!!roomId&&!['finished','cancelled'].includes(s);$('login').disabled=busy||!captcha||!!token;$('create').disabled=$('join').disabled=busy||active;$('saveName').disabled=busy;$('roomPanel').hidden=!roomId;$('secretPanel').hidden=s!=='ready';$('guessPanel').hidden=s!=='playing';$('leave').hidden=!['waiting','ready'].includes(s);$('surrender').hidden=s!=='playing';$('newRoom').hidden=!['finished','cancelled'].includes(s);$('seen').hidden=s!=='finished'||!room?.game_result;$('saveSecret').disabled=busy||!!room?.own_secret_ready;$('sendGuess').disabled=busy||!!room?.own_guess_submitted||!(room?.current_round>0);for(const id of ['leave','surrender','newRoom','seen','resultsButton'])$(id).disabled=busy;if(!room)return;$('roomInfo').textContent='Oda: '+room.room_code+' | '+s+' | '+(room.host_name||'—')+' / '+(room.guest_name||'—');$('clock').textContent=s==='ready'?'Sayı seçimi: '+room.remaining_seconds+' sn':s==='playing'?'Tur '+room.current_round+' · '+(room.extra_time_active?'Ek süre: '+room.extra_remaining_seconds:'Normal süre: '+room.normal_remaining_seconds)+' sn':'';$('ownSecret').textContent='Kendi sayın: '+(room.own_secret||'—');$('roundInfo').textContent='Rakip sayı hazır: '+(room.opponent_secret_ready?'Evet':'Hayır')+' | Rakip tahmin yaptı: '+(room.opponent_guess_submitted?'Evet':'Hayır')+' | Kaçırılan ardışık tur: '+(room.own_consecutive_timeouts??0)+' / '+(room.opponent_consecutive_timeouts??0);$('gameResult').textContent=room.game_result?JSON.stringify(room.game_result,null,2):'';}
+</script><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script></head>
+<body><main><h1>Sayı Düellosu</h1><p>Geçici çevrimiçi oyun test paneli</p><section id="auth"><div class="cf-turnstile" data-sitekey="0x4AAAAAAGaR9H4hsW6jo9qb" data-theme="dark" data-callback="passed" data-error-callback="failed" data-expired-callback="failed"></div><button id="login" onclick="login()" disabled>Misafir olarak giriş yap</button><button onclick="location.reload()">Tekrar dene</button><p>Her yeni giriş yeni test hesabı oluşturur.</p></section><p id="status" role="status">Güvenlik doğrulaması bekleniyor.</p><div id="panel" hidden><p id="identity"></p><section><input id="name" placeholder="Oyuncu adı" maxlength="24"><button id="saveName" onclick="setName()">Adı kaydet</button></section><section><button id="create" onclick="enter(true)">Oda oluştur</button><input id="code" inputmode="numeric" maxlength="6" placeholder="6 haneli oda kodu"><button id="join" onclick="enter(false)">Katıl</button></section><section id="roomPanel" hidden><h2 id="roomInfo"></h2><div id="clock"></div><p id="ownSecret"></p><p id="roundInfo"></p><div id="secretPanel" hidden><input id="secret" inputmode="numeric" maxlength="4" placeholder="Gizli sayı"><button id="saveSecret" onclick="secret()">Sayıyı kaydet</button></div><div id="guessPanel" hidden><input id="guess" inputmode="numeric" maxlength="4" placeholder="Tahmin"><button id="sendGuess" onclick="guess()">Tahmin gönder</button></div><div class="grid"><div><h3>Sen</h3><table><thead><tr><th>Tur</th><th>Sayı</th><th>+</th><th>−</th></tr></thead><tbody id="ownHistory"></tbody></table></div><div><h3>Rakip</h3><table><thead><tr><th>Tur</th><th>Sayı</th><th>+</th><th>−</th></tr></thead><tbody id="oppHistory"></tbody></table></div></div><pre id="gameResult"></pre><button id="leave" class="danger" onclick="leave(false)">Odadan ayrıl</button><button id="surrender" class="danger" onclick="leave(true)">Teslim ol</button><button id="seen" onclick="seen()">Sonucu gördüm</button><button id="newRoom" onclick="resetRoom()">Yeni oyun</button></section><section><button id="resultsButton" onclick="results()">Görülmemiş sonuçlar</button><pre id="results"></pre></section></div></main></body></html>
