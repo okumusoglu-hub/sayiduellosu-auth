@@ -169,13 +169,53 @@ async function anonymousLogin() {
             throw new Error("Geçerli oturum oluşturulamadı.");
         }
 
-        completed = true;
 
-        setStatus(
-            "BAŞARILI! Misafir hesabı oluşturuldu. Oyuncu ID: " +
-            result.user.id,
-            "success"
-        );
+completed = true;
+
+setStatus("Misafir girişi başarılı. Oyuncu profili test ediliyor...");
+
+const profileResponse = await fetch(
+    SUPABASE_URL + "/rest/v1/rpc/ensure_player_profile",
+    {
+        method: "POST",
+        headers: {
+            "apikey": SUPABASE_KEY,
+            "Authorization": "Bearer " + result.access_token,
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({})
+    }
+);
+
+const profile = await profileResponse.json();
+
+if (!profileResponse.ok) {
+    setStatus(
+        "API TESTİ BAŞARISIZ! HTTP " +
+        profileResponse.status +
+        " | Hata kodu: " +
+        (profile.code || "Bilinmiyor"),
+        "error"
+    );
+    return;
+}
+
+if (profile.id !== result.user.id) {
+    setStatus("API TESTİ BAŞARISIZ! Oyuncu ID eşleşmedi.", "error");
+    return;
+}
+
+setStatus(
+    "API TESTİ BAŞARILI!" +
+    " | HTTP: " + profileResponse.status +
+    " | Oyuncu ID: " + profile.id +
+    " | ELO: " + profile.elo_rating +
+    " | Galibiyet: " + profile.wins +
+    " | Mağlubiyet: " + profile.losses +
+    " | Beraberlik: " + profile.draws,
+    "success"
+);
+
 
     } catch (error) {
         setStatus("Giriş hatası: " + error.message, "error");
