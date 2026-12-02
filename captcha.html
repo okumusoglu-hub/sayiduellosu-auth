@@ -1,0 +1,172 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Sayı Düellosu - Güvenlik Doğrulaması</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #0a1221;
+            color: #ffffff;
+            font-family: Arial, sans-serif;
+        }
+
+        .panel {
+            width: 100%;
+            max-width: 420px;
+            padding: 24px 10px;
+            text-align: center;
+        }
+
+        h1 {
+            color: #4dbfff;
+            font-size: 30px;
+            margin-bottom: 8px;
+        }
+
+        h2 {
+            font-size: 20px;
+            margin-bottom: 24px;
+        }
+
+        p {
+            color: #a6b8d9;
+            font-size: 16px;
+            line-height: 1.6;
+        }
+
+        #captcha {
+            display: flex;
+            justify-content: center;
+            margin: 24px 0;
+        }
+
+        #status {
+            min-height: 48px;
+            font-size: 15px;
+        }
+
+        .success {
+            color: #4ade80 !important;
+        }
+
+        .error {
+            color: #ff6e73 !important;
+        }
+    </style>
+
+    <script>
+        function sendToApp(type, token = "") {
+            const message = JSON.stringify({
+                type: type,
+                token: token
+            });
+
+            if (
+                window.webkit &&
+                window.webkit.messageHandlers &&
+                window.webkit.messageHandlers.captcha
+            ) {
+                window.webkit.messageHandlers.captcha
+                    .postMessage(message);
+
+                return true;
+            }
+
+            if (
+                window.AndroidCaptcha &&
+                typeof window.AndroidCaptcha.postMessage
+                    === "function"
+            ) {
+                window.AndroidCaptcha.postMessage(message);
+                return true;
+            }
+
+            return false;
+        }
+
+        function onCaptchaSuccess(token) {
+            const status = document.getElementById("status");
+
+            status.className = "success";
+
+            if (sendToApp("success", token)) {
+                status.textContent =
+                    "Doğrulama başarılı. Bağlanılıyor...";
+            } else {
+                status.textContent =
+                    "Doğrulama başarılı. Tarayıcı testi tamamlandı.";
+            }
+        }
+
+        function onCaptchaError() {
+            const status = document.getElementById("status");
+
+            status.className = "error";
+            status.textContent =
+                "Doğrulama başarısız. Lütfen tekrar dene.";
+
+            sendToApp("error");
+        }
+
+        function onCaptchaExpired() {
+            const status = document.getElementById("status");
+
+            status.className = "error";
+            status.textContent =
+                "Doğrulama süresi doldu. Tekrar doğrula.";
+
+            sendToApp("expired");
+        }
+    </script>
+
+    <script
+        src="https://challenges.cloudflare.com/turnstile/v0/api.js"
+        async defer>
+    </script>
+</head>
+
+<body>
+    <main class="panel">
+
+        <h1>SAYI DÜELLOSU</h1>
+
+        <h2>Güvenlik Doğrulaması</h2>
+
+        <p>
+            Çevrimiçi oyun sistemimize bağlanmak için
+            güvenlik doğrulamasını tamamla.
+        </p>
+
+        <div id="captcha">
+            <div
+                class="cf-turnstile"
+                data-sitekey="0x4AAAAAAGaR9H4hsW6jo9qb"
+                data-theme="dark"
+                data-size="flexible"
+                data-callback="onCaptchaSuccess"
+                data-error-callback="onCaptchaError"
+                data-expired-callback="onCaptchaExpired">
+            </div>
+        </div>
+
+        <p id="status">
+            Güvenlik doğrulaması bekleniyor...
+        </p>
+
+    </main>
+</body>
+</html>
